@@ -6,9 +6,13 @@ win a match using recent team and player performance from a VCT DuckDB dataset.
 The predictor uses only data available before each match. It does not use the
 match being predicted when calculating player form or team win rate.
 
+## Results dashboard
+
+See [Dashboard setup](README_DASHBOARD.md) to run the Streamlit app locally and refresh its predictions.
+
 ## Setup
 
-Use Python 3.10 or newer. Create and activate a virtual environment if desired,
+Use Python 3.11 or newer with the pinned dependencies. Create and activate a virtual environment if desired,
 then install the project dependencies:
 
 ```bash

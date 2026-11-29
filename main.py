@@ -224,7 +224,7 @@ def build_team_rows(players: pd.DataFrame, lookback: int, min_history: int) -> p
 
 
 # Convert two team rows into one match row using Team A minus Team B differences.
-def build_match_rows(teams: pd.DataFrame, feature_names: list[str]) -> pd.DataFrame:
+def build_match_rows(teams: pd.DataFrame, feature_names: list[str], include_metadata: bool = False) -> pd.DataFrame:
     """Create match-level differences: Team A feature minus Team B feature."""
     team0 = teams.loc[teams["team_idx"] == 0].set_index("match_id")
     team1 = teams.loc[teams["team_idx"] == 1].set_index("match_id")
@@ -239,11 +239,20 @@ def build_match_rows(teams: pd.DataFrame, feature_names: list[str]) -> pd.DataFr
     matches = pd.DataFrame({"match_date": team0["match_date"], "team_a_win": team_a["team_won"]})
     for feature in feature_names:
         matches[f"diff_{feature}"] = team_a[feature] - team_b[feature]
-    return matches.dropna().sort_values("match_date").reset_index(drop=True)
+    matches = matches.dropna().sort_values("match_date")
+    if include_metadata:
+        # Attach display data only after feature filtering and sorting.
+        metadata = pd.DataFrame(index=match_ids)
+        metadata["match_id"] = match_ids
+        for label, source, other in [("a", team0, team1), ("b", team1, team0)]:
+            for field in ["team_id", "team_elo", "recent_winrate", "hist_rating"]:
+                metadata[f"{label}_{field}"] = np.where(flip, other[field], source[field])
+        matches = matches.join(metadata)
+    return matches.reset_index(drop=True)
 
 
 # Train the logistic-regression model and print evaluation results. #REFER TO
-def train_and_evaluate(matches: pd.DataFrame) -> None:
+def train_and_evaluate(matches: pd.DataFrame) -> dict:
     feature_columns = [column for column in matches if column.startswith("diff_")]
     cutoff = int(len(matches) * (1 - TEST_FRACTION))
     train, test = matches.iloc[:cutoff], matches.iloc[cutoff:]
@@ -268,6 +277,8 @@ def train_and_evaluate(matches: pd.DataFrame) -> None:
     print("\nClassification report:\n", classification_report(test["team_a_win"], predicted, zero_division=0))
     weights = pd.Series(model.coef_[0], index=feature_columns).sort_values(ascending=False)
     print("Feature weights (positive favors Team A):\n", weights.round(3).to_string())
+    # Return the existing predictions for reporting; training is unchanged.
+    return {"cutoff": cutoff, "predicted": predicted, "probabilities": probabilities}
 
 
 # Run the complete data-processing, training, and evaluation pipeline.
